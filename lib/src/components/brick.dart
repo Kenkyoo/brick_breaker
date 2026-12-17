@@ -20,6 +20,17 @@ class Brick extends RectangleComponent
       );
 
   @override
+  void render(Canvas canvas) {
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size.toSize(),
+        const Radius.circular(10),
+      ),
+      paint,
+    );
+  }
+
+  @override
   void onCollisionStart(
     Set<Vector2> intersectionPoints,
     PositionComponent other,

@@ -19,12 +19,22 @@ class Ball extends CircleComponent
          radius: radius,
          anchor: Anchor.center,
          paint: Paint()
-           ..color = const Color(0xff1e6091)
+           ..color = AppColors.ball
            ..style = PaintingStyle.fill,
          children: [CircleHitbox()],
        );
 
   final Vector2 velocity;
+
+  final _glow = Paint()
+    ..color = AppColors.ball.withValues(alpha: 0.45)
+    ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12);
+
+  @override
+  void render(Canvas canvas) {
+    canvas.drawCircle(Offset(radius, radius), radius * 1.6, _glow);
+    super.render(canvas);
+  }
 
   @override
   void update(double dt) {
