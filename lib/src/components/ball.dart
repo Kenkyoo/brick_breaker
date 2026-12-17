@@ -1,8 +1,10 @@
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
+import 'package:flame/effects.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../brick_breaker.dart';
+import 'bat.dart';
 import 'play_area.dart';
 
 class Ball extends CircleComponent
@@ -44,8 +46,13 @@ class Ball extends CircleComponent
         velocity.x = -velocity.x;
       }
       if (intersectionPoints.any((point) => point.y >= game.height)) {
-        removeFromParent();
+        add(RemoveEffect(delay: 0.35));
       }
+    } else if (other is Bat) {
+      velocity.y = -velocity.y;
+      velocity.x =
+          velocity.x +
+          (position.x - other.position.x) / other.size.x * game.width * 0.3;
     }
   }
 }
