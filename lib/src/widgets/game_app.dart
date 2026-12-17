@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../brick_breaker.dart';
 import '../config.dart';
+import 'overlay_screen.dart';
+import 'score_card.dart';
 
 class GameApp extends StatefulWidget {
   const GameApp({super.key});
@@ -45,51 +47,43 @@ class _GameAppState extends State<GameApp> {
             child: Padding(
               padding: const EdgeInsets.all(16),
               child: Center(
-                child: FittedBox(
-                  child: SizedBox(
-                    width: gameWidth,
-                    height: gameHeight,
-                    child: GameWidget<BrickBreaker>(
-                      game: game,
-                      overlayBuilderMap: {
-                        PlayState.welcome.name: (context, game) =>
-                            _OverlayMessage(
-                              text: 'TAP TO PLAY',
-                              style: Theme.of(context).textTheme.headlineLarge,
-                            ),
-                        PlayState.gameOver.name: (context, game) =>
-                            _OverlayMessage(
-                              text: 'G A M E   O V E R',
-                              style: Theme.of(context).textTheme.headlineLarge,
-                            ),
-                        PlayState.won.name: (context, game) => _OverlayMessage(
-                          text: 'Y O U   W O N ! ! !',
-                          style: Theme.of(context).textTheme.headlineLarge,
+                child: Column(
+                  children: [
+                    ScoreCard(score: game.score),
+                    Expanded(
+                      child: FittedBox(
+                        child: SizedBox(
+                          width: gameWidth,
+                          height: gameHeight,
+                          child: GameWidget<BrickBreaker>(
+                            game: game,
+                            overlayBuilderMap: {
+                              PlayState.welcome.name: (context, game) =>
+                                  const OverlayScreen(
+                                    title: 'TAP TO PLAY',
+                                    subtitle: 'Use arrow keys or swipe',
+                                  ),
+                              PlayState.gameOver.name: (context, game) =>
+                                  const OverlayScreen(
+                                    title: 'G A M E   O V E R',
+                                    subtitle: 'Tap to Play Again',
+                                  ),
+                              PlayState.won.name: (context, game) =>
+                                  const OverlayScreen(
+                                    title: 'Y O U   W O N ! ! !',
+                                    subtitle: 'Tap to Play Again',
+                                  ),
+                            },
+                          ),
                         ),
-                      },
+                      ),
                     ),
-                  ),
+                  ],
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _OverlayMessage extends StatelessWidget {
-  const _OverlayMessage({required this.text, required this.style});
-
-  final String text;
-  final TextStyle? style;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Center(
-        child: Text(text, textAlign: TextAlign.center, style: style),
       ),
     );
   }

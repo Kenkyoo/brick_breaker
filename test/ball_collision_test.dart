@@ -2,6 +2,8 @@ import 'package:brick_breaker/src/brick_breaker.dart';
 import 'package:brick_breaker/src/components/components.dart';
 import 'package:brick_breaker/src/config.dart';
 import 'package:brick_breaker/src/widgets/game_app.dart';
+import 'package:brick_breaker/src/widgets/overlay_screen.dart';
+import 'package:brick_breaker/src/widgets/score_card.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -20,7 +22,11 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
 
+      expect(find.byType(ScoreCard), findsOneWidget);
+      expect(find.text('SCORE: 0'), findsOneWidget);
+      expect(find.byType(OverlayScreen), findsOneWidget);
       expect(find.text('TAP TO PLAY'), findsOneWidget);
+      expect(find.text('Use arrow keys or swipe'), findsOneWidget);
       final gameWidget = tester.widget<GameWidget<BrickBreaker>>(
         find.byType(GameWidget<BrickBreaker>),
       );
@@ -42,6 +48,22 @@ void main() {
       expect(game.world.children.whereType<Bat>().length, 1);
       expect(game.world.children.whereType<Brick>().length, 50);
 
+      // Break one brick -> score increments to 1 and ScoreCard updates.
+      final firstTestBrick = game.world.children.whereType<Brick>().elementAt(4);
+      final testBall = game.world.children.whereType<Ball>().single;
+      testBall.position.setValues(
+        firstTestBrick.position.x,
+        firstTestBrick.position.y +
+            firstTestBrick.size.y / 2 +
+            testBall.radius +
+            2,
+      );
+      testBall.velocity.setValues(0, -200);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(game.score.value, 1);
+      expect(find.text('SCORE: 1'), findsOneWidget);
+
       // Hit bottom edge -> transitions to gameOver after 0.35s delay.
       final ball = game.world.children.whereType<Ball>().single;
       ball.position.setValues(game.width / 2, game.height - ball.radius - 5);
@@ -52,14 +74,17 @@ void main() {
 
       expect(game.playState, PlayState.gameOver);
       expect(find.text('G A M E   O V E R'), findsOneWidget);
+      expect(find.text('Tap to Play Again'), findsOneWidget);
 
-      // Press Space to restart.
+      // Press Space to restart -> score resets to 0.
       await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
       await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
 
       expect(game.playState, PlayState.playing);
+      expect(game.score.value, 0);
+      expect(find.text('SCORE: 0'), findsOneWidget);
       expect(find.text('G A M E   O V E R'), findsNothing);
       expect(game.world.children.whereType<Brick>().length, 50);
 

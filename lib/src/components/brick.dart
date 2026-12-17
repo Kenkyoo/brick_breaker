@@ -25,8 +25,9 @@ class Brick extends RectangleComponent
     PositionComponent other,
   ) {
     super.onCollisionStart(intersectionPoints, other);
-    if (other is Ball) {
+    if (other is Ball && !isRemoving) {
       removeFromParent();
+      game.score.value++;
 
       final remainingBricks = game.world.children.whereType<Brick>().where(
         (brick) => brick != this && !brick.isRemoving,
