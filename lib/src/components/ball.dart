@@ -48,7 +48,14 @@ class Ball extends CircleComponent
         velocity.x = -velocity.x;
       }
       if (intersectionPoints.any((point) => point.y >= game.height)) {
-        add(RemoveEffect(delay: 0.35));
+        add(
+          RemoveEffect(
+            delay: 0.35,
+            onComplete: () {
+              game.playState = PlayState.gameOver;
+            },
+          ),
+        );
       }
     } else if (other is Bat) {
       velocity.y = -velocity.y;

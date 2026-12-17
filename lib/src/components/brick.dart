@@ -32,6 +32,7 @@ class Brick extends RectangleComponent
         (brick) => brick != this && !brick.isRemoving,
       );
       if (remainingBricks.isEmpty) {
+        game.playState = PlayState.won;
         game.world.removeAll(game.world.children.whereType<Ball>().toList());
         game.world.removeAll(game.world.children.whereType<Bat>().toList());
       }

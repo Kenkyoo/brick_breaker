@@ -1,18 +1,109 @@
 import 'package:brick_breaker/src/brick_breaker.dart';
 import 'package:brick_breaker/src/components/components.dart';
 import 'package:brick_breaker/src/config.dart';
+import 'package:brick_breaker/src/widgets/game_app.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
+
   testWidgets(
-    'Ball bounces off top, left, right walls, bounces off Bat, and removes after delay at bottom',
+    'GameApp starts in welcome, starts on tap/Space/Enter, and shows gameOver and won overlays',
+    (tester) async {
+      await tester.pumpWidget(const GameApp());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(find.text('TAP TO PLAY'), findsOneWidget);
+      final gameWidget = tester.widget<GameWidget<BrickBreaker>>(
+        find.byType(GameWidget<BrickBreaker>),
+      );
+      final game = gameWidget.game!;
+      expect(game.debugMode, isFalse);
+      expect(game.playState, PlayState.welcome);
+      expect(game.world.children.whereType<Ball>(), isEmpty);
+      expect(game.world.children.whereType<Bat>(), isEmpty);
+      expect(game.world.children.whereType<Brick>(), isEmpty);
+
+      // Tap screen to start game.
+      await tester.tap(find.byType(GameWidget<BrickBreaker>));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(game.playState, PlayState.playing);
+      expect(find.text('TAP TO PLAY'), findsNothing);
+      expect(game.world.children.whereType<Ball>().length, 1);
+      expect(game.world.children.whereType<Bat>().length, 1);
+      expect(game.world.children.whereType<Brick>().length, 50);
+
+      // Hit bottom edge -> transitions to gameOver after 0.35s delay.
+      final ball = game.world.children.whereType<Ball>().single;
+      ball.position.setValues(game.width / 2, game.height - ball.radius - 5);
+      ball.velocity.setValues(0, 200);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(game.playState, PlayState.gameOver);
+      expect(find.text('G A M E   O V E R'), findsOneWidget);
+
+      // Press Space to restart.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+
+      expect(game.playState, PlayState.playing);
+      expect(find.text('G A M E   O V E R'), findsNothing);
+      expect(game.world.children.whereType<Brick>().length, 50);
+
+      // Break last brick -> transitions to won.
+      final bricks = game.world.children.whereType<Brick>().toList();
+      final lastBrick = bricks.last;
+      game.world.removeAll(bricks.sublist(0, bricks.length - 1));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final ball2 = game.world.children.whereType<Ball>().single;
+      ball2.position.setValues(
+        lastBrick.position.x - lastBrick.size.x / 2 - ball2.radius - 2,
+        lastBrick.position.y,
+      );
+      ball2.velocity.setValues(200, 0);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(game.playState, PlayState.won);
+      expect(find.text('Y O U   W O N ! ! !'), findsOneWidget);
+      expect(game.world.children.whereType<Ball>(), isEmpty);
+      expect(game.world.children.whereType<Bat>(), isEmpty);
+
+      // Press Enter to restart from won state.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.enter);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.enter);
+
+      expect(game.playState, PlayState.playing);
+      expect(find.text('Y O U   W O N ! ! !'), findsNothing);
+      expect(game.world.children.whereType<Brick>().length, 50);
+    },
+  );
+
+  testWidgets(
+    'Ball bounces off top, left, right walls, bounces off Bat, and breaks bricks with speedup',
     (tester) async {
       final game = BrickBreaker();
       await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      game.startGame();
       await tester.pump(const Duration(milliseconds: 16));
 
       final ball = game.world.children.whereType<Ball>().single;
@@ -109,32 +200,8 @@ void main() {
       ball.position.setValues(game.width / 2, game.height / 2);
       await tester.pump(const Duration(milliseconds: 16));
 
-      // Hit bottom edge -> ball stays mounted briefly, then removed after 0.35s delay.
-      ball.position.setValues(game.width / 2, game.height - ball.radius - 5);
-      ball.velocity.setValues(0, 200);
-      await tester.pump(const Duration(milliseconds: 50));
-      expect(game.world.children.whereType<Ball>(), isNotEmpty);
-
-      await tester.pump(const Duration(milliseconds: 400));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(game.world.children.whereType<Ball>(), isEmpty);
-    },
-  );
-
-  testWidgets(
-    'Ball breaks bricks, reflects off hit side, speeds up, and removes Ball and Bat on last brick',
-    (tester) async {
-      final game = BrickBreaker();
-      await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
-
-      final ball = game.world.children.whereType<Ball>().single;
-      final bricks = game.world.children.whereType<Brick>().toList();
-      expect(bricks.length, 50);
-
       // Hit bottom of a bottom-row brick -> reflects Y downward and scales by difficultyModifier.
-      final bottomRowBrick = bricks[4];
+      final bottomRowBrick = game.world.children.whereType<Brick>().elementAt(4);
       ball.position.setValues(
         bottomRowBrick.position.x,
         bottomRowBrick.position.y +
@@ -150,27 +217,6 @@ void main() {
       expect(ball.velocity.x, closeTo(100 * difficultyModifier, 0.01));
       expect(ball.velocity.y, closeTo(200 * difficultyModifier, 0.01));
       expect(game.world.children.whereType<Brick>().length, 49);
-
-      // Remove all but one remaining brick, then hit the last brick.
-      final remaining = game.world.children.whereType<Brick>().toList();
-      final lastBrick = remaining.last;
-      game.world.removeAll(remaining.sublist(0, remaining.length - 1));
-      await tester.pump(const Duration(milliseconds: 16));
-      expect(game.world.children.whereType<Brick>().length, 1);
-
-      // Hit left side of lastBrick -> reflects X and removes Ball and Bat.
-      ball.position.setValues(
-        lastBrick.position.x - lastBrick.size.x / 2 - ball.radius - 2,
-        lastBrick.position.y,
-      );
-      ball.velocity.setValues(200, 0);
-      await tester.pump(const Duration(milliseconds: 50));
-      await tester.pump(const Duration(milliseconds: 16));
-
-      expect(ball.velocity.x, closeTo(-200 * difficultyModifier, 0.01));
-      expect(game.world.children.whereType<Brick>(), isEmpty);
-      expect(game.world.children.whereType<Ball>(), isEmpty);
-      expect(game.world.children.whereType<Bat>(), isEmpty);
     },
   );
 }

@@ -10,8 +10,10 @@ import 'package:material_ui/material_ui.dart';
 import 'components/components.dart';
 import 'config.dart';
 
+enum PlayState { welcome, playing, gameOver, won }
+
 class BrickBreaker extends FlameGame
-    with HasCollisionDetection, KeyboardEvents {
+    with HasCollisionDetection, KeyboardEvents, TapCallbacks {
   BrickBreaker()
     : super(
         camera: CameraComponent.withFixedResolution(
@@ -24,6 +26,31 @@ class BrickBreaker extends FlameGame
   double get width => size.x;
   double get height => size.y;
 
+  late PlayState _playState;
+  PlayState get playState => _playState;
+  set playState(PlayState playState) {
+    _playState = playState;
+    switch (playState) {
+      case PlayState.welcome:
+      case PlayState.gameOver:
+      case PlayState.won:
+        overlays.removeAll([
+          PlayState.welcome.name,
+          PlayState.gameOver.name,
+          PlayState.won.name,
+        ]);
+        if (overlays.registeredOverlays.contains(playState.name)) {
+          overlays.add(playState.name);
+        }
+      case PlayState.playing:
+        overlays.removeAll([
+          PlayState.welcome.name,
+          PlayState.gameOver.name,
+          PlayState.won.name,
+        ]);
+    }
+  }
+
   @override
   FutureOr<void> onLoad() async {
     await super.onLoad();
@@ -31,6 +58,18 @@ class BrickBreaker extends FlameGame
     camera.viewfinder.anchor = Anchor.topLeft;
 
     world.add(PlayArea());
+
+    playState = PlayState.welcome;
+  }
+
+  void startGame() {
+    if (playState == PlayState.playing) return;
+
+    world.removeAll(world.children.whereType<Ball>().toList());
+    world.removeAll(world.children.whereType<Bat>().toList());
+    world.removeAll(world.children.whereType<Brick>().toList());
+
+    playState = PlayState.playing;
 
     world.add(
       Ball(
@@ -62,8 +101,12 @@ class BrickBreaker extends FlameGame
             color: brickColors[i],
           ),
     ]);
+  }
 
-    debugMode = true;
+  @override
+  void onTapDown(TapDownEvent event) {
+    super.onTapDown(event);
+    startGame();
   }
 
   @override
@@ -78,6 +121,9 @@ class BrickBreaker extends FlameGame
           world.children.whereType<Bat>().firstOrNull?.moveBy(-batStep);
         case LogicalKeyboardKey.arrowRight:
           world.children.whereType<Bat>().firstOrNull?.moveBy(batStep);
+        case LogicalKeyboardKey.space:
+        case LogicalKeyboardKey.enter:
+          startGame();
       }
     }
     return KeyEventResult.handled;
