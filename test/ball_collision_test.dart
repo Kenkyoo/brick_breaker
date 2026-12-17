@@ -1,5 +1,6 @@
 import 'package:brick_breaker/src/brick_breaker.dart';
 import 'package:brick_breaker/src/components/components.dart';
+import 'package:brick_breaker/src/config.dart';
 import 'package:flame/game.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,6 +18,7 @@ void main() {
       final ball = game.world.children.whereType<Ball>().single;
       final bat = game.world.children.whereType<Bat>().single;
 
+      expect(game.world.children.whereType<Brick>().length, 50);
       expect(bat.position.y, closeTo(game.height * 0.95, 0.001));
 
       // Move bat with left and right arrow keys.
@@ -116,6 +118,59 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       await tester.pump(const Duration(milliseconds: 16));
       expect(game.world.children.whereType<Ball>(), isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Ball breaks bricks, reflects off hit side, speeds up, and removes Ball and Bat on last brick',
+    (tester) async {
+      final game = BrickBreaker();
+      await tester.pumpWidget(MaterialApp(home: GameWidget(game: game)));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 16));
+
+      final ball = game.world.children.whereType<Ball>().single;
+      final bricks = game.world.children.whereType<Brick>().toList();
+      expect(bricks.length, 50);
+
+      // Hit bottom of a bottom-row brick -> reflects Y downward and scales by difficultyModifier.
+      final bottomRowBrick = bricks[4];
+      ball.position.setValues(
+        bottomRowBrick.position.x,
+        bottomRowBrick.position.y +
+            bottomRowBrick.size.y / 2 +
+            ball.radius +
+            2,
+      );
+      ball.velocity.setValues(100, -200);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(bottomRowBrick.isMounted, isFalse);
+      expect(ball.velocity.x, closeTo(100 * difficultyModifier, 0.01));
+      expect(ball.velocity.y, closeTo(200 * difficultyModifier, 0.01));
+      expect(game.world.children.whereType<Brick>().length, 49);
+
+      // Remove all but one remaining brick, then hit the last brick.
+      final remaining = game.world.children.whereType<Brick>().toList();
+      final lastBrick = remaining.last;
+      game.world.removeAll(remaining.sublist(0, remaining.length - 1));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(game.world.children.whereType<Brick>().length, 1);
+
+      // Hit left side of lastBrick -> reflects X and removes Ball and Bat.
+      ball.position.setValues(
+        lastBrick.position.x - lastBrick.size.x / 2 - ball.radius - 2,
+        lastBrick.position.y,
+      );
+      ball.velocity.setValues(200, 0);
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.pump(const Duration(milliseconds: 16));
+
+      expect(ball.velocity.x, closeTo(-200 * difficultyModifier, 0.01));
+      expect(game.world.children.whereType<Brick>(), isEmpty);
+      expect(game.world.children.whereType<Ball>(), isEmpty);
+      expect(game.world.children.whereType<Bat>(), isEmpty);
     },
   );
 }

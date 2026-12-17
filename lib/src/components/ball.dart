@@ -4,7 +4,9 @@ import 'package:flame/effects.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../brick_breaker.dart';
+import '../config.dart';
 import 'bat.dart';
+import 'brick.dart';
 import 'play_area.dart';
 
 class Ball extends CircleComponent
@@ -53,6 +55,18 @@ class Ball extends CircleComponent
       velocity.x =
           velocity.x +
           (position.x - other.position.x) / other.size.x * game.width * 0.3;
+    } else if (other is Brick) {
+      final distToSideX = (position.x - other.position.x).abs() - other.size.x / 2;
+      final distToSideY = (position.y - other.position.y).abs() - other.size.y / 2;
+      if ((distToSideX - distToSideY).abs() < 1e-6) {
+        velocity.x = -velocity.x;
+        velocity.y = -velocity.y;
+      } else if (distToSideX > distToSideY) {
+        velocity.x = -velocity.x;
+      } else {
+        velocity.y = -velocity.y;
+      }
+      velocity.scale(difficultyModifier);
     }
   }
 }
