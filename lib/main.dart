@@ -1,6 +1,8 @@
 import 'package:flame/game.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'src/brick_breaker.dart';
+
 void main() {
   runApp(const MainApp());
 }
@@ -13,20 +15,16 @@ class MainApp extends StatefulWidget {
 }
 
 class _MainAppState extends State<MainApp> {
-  late final FlameGame _game;
+  late final BrickBreaker _game;
 
   @override
   void initState() {
     super.initState();
-    _game = FlameGame();
+    _game = BrickBreaker();
   }
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      home: Scaffold(
-        body: GameWidget(game: _game),
-      ),
-    );
+    return MaterialApp(home: Scaffold(body: GameWidget(game: _game)));
   }
 }
